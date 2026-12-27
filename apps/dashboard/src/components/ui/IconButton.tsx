@@ -15,6 +15,18 @@ const toneClasses = {
   accent: "border-accent/50 bg-accent-soft text-accent hover:border-accent hover:text-accent-strong",
 } as const;
 
+export const iconButtonClasses = (tone: IconButtonProps["tone"] = "default") =>
+  cn(
+    "inline-flex size-9 shrink-0 items-center justify-center rounded-full border",
+    "transition-[background-color,border-color,color,transform] duration-150",
+    "hover:-translate-y-px active:translate-y-0",
+    "disabled:pointer-events-none disabled:opacity-50",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "pointer-coarse:size-11",
+    "[&_svg]:size-4",
+    toneClasses[tone],
+  );
+
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { label, tone = "default", className, children, type = "button", ...props },
   ref,
@@ -24,17 +36,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       ref={ref}
       type={type}
       aria-label={label}
-      className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full border",
-        "transition-[background-color,border-color,color,transform] duration-150",
-        "hover:-translate-y-px active:translate-y-0",
-        "disabled:pointer-events-none disabled:opacity-50",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        "pointer-coarse:size-11",
-        "[&_svg]:size-4",
-        toneClasses[tone],
-        className,
-      )}
+      className={cn(iconButtonClasses(tone), className)}
       {...props}
     >
       {children}

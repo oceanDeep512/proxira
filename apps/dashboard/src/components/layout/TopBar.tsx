@@ -2,7 +2,7 @@ import { Settings } from "lucide-react";
 import wordmark from "../../../../web/public/proxira-wordmark.svg?no-inline";
 import { useProxiraStore } from "../../store/proxira";
 import { Pill } from "../ui/Pill";
-import { IconButton } from "../ui/IconButton";
+import { IconButton, iconButtonClasses } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { cn } from "../../lib/cn";
 
@@ -49,31 +49,24 @@ export const TopBar = ({
       </h1>
 
       <div className="flex shrink-0 items-center justify-end gap-1 hub:gap-2">
-        <Tooltip label="觉得 Proxira 好用？欢迎在 GitHub 上点个 Star" side="bottom">
+        <Tooltip label="GitHub 仓库" side="bottom">
           <a
             href="https://github.com/oceanDeep512/proxira"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="在 GitHub 上给 Proxira 点 Star（新标签页打开）"
-            className={cn(
-              "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full",
-              "border border-line bg-surface-2 text-[13px] font-medium text-fg-soft",
-              "transition-colors hover:border-line-strong hover:text-fg",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              "pointer-coarse:h-11 pointer-coarse:min-w-11 min-[380px]:px-3",
-            )}
+            aria-label="打开 Proxira 的 GitHub 仓库（新标签页打开）"
+            className={iconButtonClasses()}
           >
             <svg className="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path>
             </svg>
-            <span className="max-[380px]:hidden">Star</span>
           </a>
         </Tooltip>
 
         {/* 状态本身就是重连入口：点一下重新建立 SSE，省掉一个专用按钮 */}
         <Pill
           tone={meta.tone}
-          className="gap-1.5 py-1"
+          className="h-9 gap-1.5 px-3 text-xs pointer-coarse:h-11"
           onClick={connectSse}
           disabled={connectionState === "connecting"}
           title={
