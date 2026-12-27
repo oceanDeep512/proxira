@@ -51,6 +51,9 @@ export const normalizeRecord = (
       item.requestHeaders && typeof item.requestHeaders === "object"
         ? item.requestHeaders
         : {},
+    ...(item.upstreamRequestHeaders && typeof item.upstreamRequestHeaders === "object"
+      ? { upstreamRequestHeaders: item.upstreamRequestHeaders }
+      : {}),
     requestBody: item.requestBody,
     upstreamUrl: item.upstreamUrl,
     responseStatus:

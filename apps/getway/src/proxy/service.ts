@@ -78,7 +78,7 @@ const sampleStreamBody = async (
   maxCaptureBytes: number,
   timeBudgetMs: number,
   onSample?: (bytes: Uint8Array, truncated: boolean) => void,
-): Promise<{ bytes: Uint8Array; truncated: boolean } | null> => {
+): Promise<{ bytes: Uint8Array; truncated: boolean; error?: string } | null> => {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -123,9 +123,14 @@ const sampleStreamBody = async (
         }
       }
     }
-  } catch {
-    // Client disconnected or upstream aborted mid-sample: keep what we have.
-    truncated = true;
+  } catch (error) {
+    // Headers are already sent. Preserve the partial body and distinguish
+    // an interrupted transfer from a configured capture limit.
+    return {
+      bytes: mergeChunks(chunks, total),
+      truncated: true,
+      error: error instanceof Error && error.message ? error.message : "Stream interrupted",
+    };
   }
 
   if (chunks.length === 0) {
@@ -293,7 +298,7 @@ export class ProxyService {
       clearTimeout(timeoutTimer);
     };
 
-    const upstreamRequest: RequestInit = {
+    const upstreamRequest: RequestInit & { headers: Headers } = {
       method,
       headers: upstreamRequestHeaders,
       redirect: "manual",
@@ -324,6 +329,7 @@ export class ProxyService {
       });
     }
 
+    const outboundHeaders = collectHeaders(upstreamRequestHeaders);
     try {
       const upstreamResponse = await this.deps.fetch(upstreamUrl, upstreamRequest);
       const contentType = upstreamResponse.headers.get("content-type");
@@ -343,6 +349,7 @@ export class ProxyService {
           path: incomingUrl.pathname,
           query,
           requestHeaders,
+          upstreamRequestHeaders: outboundHeaders,
           requestBody,
           upstreamUrl: upstreamUrl.toString(),
           responseStatus: upstreamResponse.status,
@@ -368,9 +375,7 @@ export class ProxyService {
         });
       }
 
-      const responseBuffer = await upstreamResponse
-        .arrayBuffer()
-        .catch(() => new ArrayBuffer(0));
+      const responseBuffer = await upstreamResponse.arrayBuffer();
       // Body fully buffered: the deadline can stand down.
       releaseUpstreamTimeout();
       const responseBytes = new Uint8Array(responseBuffer);
@@ -389,6 +394,7 @@ export class ProxyService {
           path: incomingUrl.pathname,
           query,
           requestHeaders,
+          upstreamRequestHeaders: outboundHeaders,
           requestBody,
           upstreamUrl: upstreamUrl.toString(),
           responseStatus: upstreamResponse.status,
@@ -430,6 +436,7 @@ export class ProxyService {
           path: incomingUrl.pathname,
           query,
           requestHeaders,
+          upstreamRequestHeaders: outboundHeaders,
           requestBody,
           upstreamUrl: upstreamUrl.toString(),
           responseStatus: null,
@@ -569,8 +576,6 @@ export class ProxyService {
                 controller.enqueue(value.slice(0, allowed));
               }
               // Abrupt end, no closing event: that is the point of the rule.
-              // tee'd branch cancel resolves only once every branch is
-              // cancelled, so never await it here.
               void reader.cancel("rule truncated response").catch(() => undefined);
               controller.close();
               return;
@@ -583,8 +588,8 @@ export class ProxyService {
               controller.close();
             }
           }
-        } catch {
-          controller.close();
+        } catch (error) {
+          controller.error(error);
         }
       },
       cancel: () => {
@@ -625,6 +630,9 @@ export class ProxyService {
       const record = this.runtime.getRecord(activeGroup.id, payload.recordId).item;
       if (!record) {
         throw new AppError(404, "record not found.");
+      }
+      if (record.requestBody.truncated) {
+        throw new AppError(400, "请求正文已截断，无法重放。请重新采集完整请求。");
       }
       method = record.method;
       url = record.upstreamUrl;
@@ -690,6 +698,7 @@ export class ProxyService {
         path: parsedUrl.pathname,
         query: collectQuery(parsedUrl),
         requestHeaders: headers,
+        upstreamRequestHeaders: collectHeaders(upstreamRequestHeaders),
         requestBody: collectBody(
           requestBytes,
           upstreamRequestHeaders.get("content-type"),
@@ -849,7 +858,7 @@ export class ProxyService {
     requestHeaders: ReturnType<typeof collectHeaders>;
     requestBody: ProxyPayloadBody;
     upstreamUrl: string;
-    upstreamRequest: RequestInit;
+    upstreamRequest: RequestInit & { headers: Headers };
     releaseUpstreamTimeout: () => void;
   }): Promise<Response> {
     const { rule } = ctx;
@@ -926,6 +935,7 @@ export class ProxyService {
 
     // delay / break_stream / truncate still hit the upstream, then the response
     // is shaped on the way back.
+    const outboundHeaders = collectHeaders(ctx.upstreamRequest.headers);
     try {
       const upstreamResponse = await this.deps.fetch(
         new URL(ctx.upstreamUrl),
@@ -936,11 +946,11 @@ export class ProxyService {
       if (upstreamResponse.body && isStreamingContentType(contentType)) {
         // Same deal as the plain path: headers are here, the stream may run long.
         ctx.releaseUpstreamTimeout();
-        const [clientStream, captureStream] = upstreamResponse.body.tee();
-        const shaped = this.shapeStream(clientStream, rule);
+        const shaped = this.shapeStream(upstreamResponse.body, rule);
         const [shapedClient, shapedCapture] = shaped.tee();
         const record = this.createRecord({
           ...base,
+          upstreamRequestHeaders: outboundHeaders,
           responseStatus: upstreamResponse.status,
           responseHeaders: collectHeaders(upstreamResponse.headers),
           responseBody: null,
@@ -960,9 +970,7 @@ export class ProxyService {
         });
       }
 
-      const responseBuffer = await upstreamResponse
-        .arrayBuffer()
-        .catch(() => new ArrayBuffer(0));
+      const responseBuffer = await upstreamResponse.arrayBuffer();
       ctx.releaseUpstreamTimeout();
       let responseBytes = new Uint8Array(responseBuffer);
       if (rule.action === "truncate" && responseBytes.byteLength > rule.keepBytes) {
@@ -970,6 +978,7 @@ export class ProxyService {
       }
       const record = this.createRecord({
         ...base,
+        upstreamRequestHeaders: outboundHeaders,
         responseStatus: upstreamResponse.status,
         responseHeaders: collectHeaders(upstreamResponse.headers),
         responseBody: collectBody(
@@ -1000,6 +1009,7 @@ export class ProxyService {
           : "Unknown proxy error";
       const record = this.createRecord({
         ...base,
+        upstreamRequestHeaders: outboundHeaders,
         responseStatus: null,
         responseHeaders: {},
         responseBody: null,
@@ -1052,7 +1062,7 @@ export class ProxyService {
       const responseBody: ProxyPayloadBody = sampled.truncated
         ? { ...collected, truncated: true }
         : collected;
-      this.runtime.updateProxyRecordBody(groupId, recordId, responseBody);
+      this.runtime.updateProxyRecordBody(groupId, recordId, responseBody, sampled.error);
     } catch {
       // Sampling is best-effort by design.
     }

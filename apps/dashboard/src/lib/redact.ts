@@ -16,6 +16,25 @@ const maskValue = (value: string): string => {
   return value.length <= 8 ? MASK.slice(0, 4) : `${MASK} (${value.length} chars)`;
 };
 
+// Mask only the values, keeping duplicate keys and the original encoding intact.
+export const redactParams = (raw: string): string =>
+  raw.replace(/(^|&)([^&=]*)=([^&]*)/g, (part, separator, key) => {
+    const name = new URLSearchParams(key + "=").keys().next().value ?? "";
+    return isSensitiveKey(name) ? separator + key + "=***" : part;
+  });
+
+export const redactUrl = (raw: string): string => {
+  try {
+    const url = new URL(raw);
+    if (url.username) url.username = "***";
+    if (url.password) url.password = "***";
+    if (url.search) url.search = "?" + redactParams(url.search.slice(1));
+    return url.href;
+  } catch {
+    return MASK;
+  }
+};
+
 export const redactHeaders = (headers: ProxyHeaders | null | undefined): ProxyHeaders => {
   if (!headers) {
     return {};
@@ -53,8 +72,19 @@ export const redactJsonValue = (value: unknown): unknown => {
 // payload containing an api_key field, or a raw Authorization line).
 export const redactText = (text: string): string => {
   let output = text.replace(
-    /("(?:[^"\\]|\\.)*?(?:key|token|secret|password|passwd|authorization)":\s*)"((?:[^"\\]|\\.)*)"/gi,
-    (_match, prefix: string, value: string) => `${prefix}"${maskValue(value)}"`,
+    /("((?:[^"\\]|\\.)*)"\s*:\s*)"((?:[^"\\]|\\.)*)"/g,
+    (match, prefix: string, key: string, value: string) => {
+      if (key.includes("\\")) {
+        try {
+          key = JSON.parse('"' + key + '"');
+        } catch {
+          // Malformed text can still contain a recognizable key.
+        }
+      }
+      return isSensitiveKey(key) || /(?:key|token)$/i.test(key)
+        ? prefix + '"' + maskValue(value) + '"'
+        : match;
+    },
   );
   output = output.replace(
     /(authorization:\s*)(bearer\s+)?\S+/gi,

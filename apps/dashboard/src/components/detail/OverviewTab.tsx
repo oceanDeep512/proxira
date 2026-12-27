@@ -114,9 +114,11 @@ const InfoRow = ({
 
 export const OverviewTab = ({
   record,
+  displayUrl,
   maxDurationMs,
 }: {
   record: ProxyTrafficRecord;
+  displayUrl: string;
   maxDurationMs: number;
 }) => {
   const { copy } = useCopy();
@@ -142,7 +144,7 @@ export const OverviewTab = ({
   // 相对耗时条：以当前列表里最慢的一条为基准，给「这条有多慢」一个视觉锚点。
   const ratio = maxDurationMs > 0 ? Math.min(1, record.durationMs / maxDurationMs) : 0;
   const statusText = record.error
-    ? "未拿到响应"
+    ? (record.responseStatus === null ? "未拿到响应" : "响应异常")
     : (STATUS_TEXT[record.responseStatus ?? 0] ?? "未知状态码");
 
   return (
@@ -175,13 +177,13 @@ export const OverviewTab = ({
             {record.method}
           </Pill>
           <code className="min-w-0 flex-1 font-mono text-[13px] leading-relaxed break-all text-fg">
-            {record.upstreamUrl}
+            {displayUrl}
           </code>
-          <Tooltip label="复制完整 URL">
+          <Tooltip label="复制 URL">
             <IconButton
-              label="复制完整 URL"
+              label="复制 URL"
               className="size-7 shrink-0 [&_svg]:size-3.5"
-              onClick={() => void copy("URL", record.upstreamUrl)}
+              onClick={() => void copy("URL", displayUrl)}
             >
               <Copy />
             </IconButton>

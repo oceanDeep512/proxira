@@ -78,7 +78,7 @@ export const ReplayDialog = ({
       footer={
         <Button
           variant="primary"
-          disabled={loading}
+          disabled={loading || !record || record.requestBody.truncated}
           onClick={() => onSubmit({ method, url, headersText, body, useCustomHeaders })}
         >
           {loading ? "发送中…" : "发送并重放"}

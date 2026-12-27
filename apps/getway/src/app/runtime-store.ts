@@ -1144,6 +1144,7 @@ export class RuntimeStore {
     groupId: string,
     recordId: string,
     responseBody: ProxyPayloadBody,
+    error?: string,
   ): void {
     const groupHistory = this.historyByGroup.get(groupId);
     if (!groupHistory) {
@@ -1154,7 +1155,7 @@ export class RuntimeStore {
     if (!existing) {
       return;
     }
-    const updated: ProxyTrafficRecord = { ...existing, responseBody };
+    const updated = { ...existing, responseBody, error: error ?? existing.error };
     groupHistory[index] = updated;
     this.broadcastEvent({ type: "record", groupId, record: updated });
     this.saveHistory();

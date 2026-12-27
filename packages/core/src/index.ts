@@ -189,6 +189,8 @@ export interface ProxyTrafficRecord {
   path: string;
   query: ProxyQueryParams;
   requestHeaders: ProxyHeaders;
+  /** Headers supplied to fetch after rewriting. Absent for local replies and old records. */
+  upstreamRequestHeaders?: ProxyHeaders;
   requestBody: ProxyPayloadBody;
   upstreamUrl: string;
   responseStatus: number | null;

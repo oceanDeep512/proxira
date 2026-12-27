@@ -1,4 +1,5 @@
 import type { ProxyHeaders, ProxyTrafficRecord } from "@proxira/core";
+import { redactHeaders, redactParams, redactText, redactUrl } from "./redact";
 
 export type StatusTone = "success" | "redirect" | "client" | "server" | "error" | "pending";
 
@@ -78,6 +79,8 @@ export const shellEscape = (text: string): string => `'${text.replace(/'/g, "'\\
 
 const appendHeaderArgs = (parts: string[], headers: ProxyHeaders): void => {
   for (const [key, value] of Object.entries(headers)) {
+    // cURL derives framing from the copied body, which may have been masked.
+    if (/^(content-length|transfer-encoding)$/i.test(key)) continue;
     if (Array.isArray(value)) {
       for (const item of value) {
         parts.push("-H", shellEscape(`${key}: ${item}`));
@@ -88,17 +91,20 @@ const appendHeaderArgs = (parts: string[], headers: ProxyHeaders): void => {
   }
 };
 
-export const buildCurlCommand = (record: ProxyTrafficRecord): string => {
+export const buildCurlCommand = (record: ProxyTrafficRecord, showSensitive = false): string => {
   const commandParts = ["curl", "-X", record.method];
-  appendHeaderArgs(commandParts, record.requestHeaders);
+  const headers = showSensitive ? record.requestHeaders : redactHeaders(record.requestHeaders);
+  appendHeaderArgs(commandParts, headers);
   if (
     record.method !== "GET" &&
     record.method !== "HEAD" &&
     record.requestBody.text &&
     record.requestBody.text.length > 0
   ) {
-    commandParts.push("--data-raw", shellEscape(record.requestBody.text));
+    const body = record.requestBody.text;
+    const redact = record.requestBody.format === "form-urlencoded" ? redactParams : redactText;
+    commandParts.push("--data-raw", shellEscape(showSensitive ? body : redact(body)));
   }
-  commandParts.push(shellEscape(record.upstreamUrl));
+  commandParts.push(shellEscape(showSensitive ? record.upstreamUrl : redactUrl(record.upstreamUrl)));
   return commandParts.join(" ");
 };

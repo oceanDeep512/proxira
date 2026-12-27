@@ -33,6 +33,32 @@ const saveHeaderConfig = async (
 const activeGroupId = (group: ProxyGroup): string => group.id;
 
 describe("outbound request headers", () => {
+  it("keeps client and outbound headers separately across restarts", async () => {
+    const { calls, impl } = captureUpstream();
+    const { app, runtime, fs, config } = await createTestApp({ fetchImpl: impl });
+    await saveHeaderConfig(app, runtime.getProxyGroup().id, {
+      customHeaders: [{ name: "x-env", value: "staging" }],
+      headerRules: [{ namePrefix: "x-debug", action: "ignore" }],
+    });
+    await app.request("/proxira/orders", {
+      headers: { "x-env": "dev", "x-debug": "1" },
+    });
+    await runtime.flushPersist();
+
+    const restored = await createTestApp({
+      files: {
+        [config.configFile]: await fs.readTextFile(config.configFile),
+        [config.historyFile]: await fs.readTextFile(config.historyFile),
+      },
+    });
+    for (const server of [app, restored.app]) {
+      const { items } = await (await server.request("/_proxira/api/records")).json();
+      expect(items[0].requestHeaders).toMatchObject({ "x-env": "dev", "x-debug": "1" });
+      expect(items[0].upstreamRequestHeaders).toEqual(Object.fromEntries(calls[0]!.headers));
+      expect(items[0].upstreamRequestHeaders).toEqual({ "x-env": "staging" });
+    }
+  });
+
   it("appends every fixed header", async () => {
     const { calls, impl } = captureUpstream();
     const { app, runtime } = await createTestApp({ fetchImpl: impl });
@@ -192,6 +218,9 @@ describe("replay and custom headers", () => {
       }),
     });
     expect(calls[1]?.headers.get("x-tenant-id")).toBe("t-1");
+    const { items } = await (await app.request("/_proxira/api/records")).json();
+    expect(items[0].upstreamRequestHeaders).toEqual({ "x-tenant-id": "t-1" });
+    expect(items[1].upstreamRequestHeaders).toEqual({});
   });
 });
 

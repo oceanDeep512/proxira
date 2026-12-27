@@ -691,6 +691,61 @@ const hangingUpstream = (): typeof fetch =>
         },
       );
 
+    it.each([false, true])("reports a broken response body as a failure (delay rule: %s)", async (delay) => {
+      const { app } = await createTestApp({
+        fetchImpl: async () => new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("partial"));
+          },
+          pull(controller) {
+            controller.error(new Error("connection reset"));
+          },
+        }), { status: 200 }),
+      });
+      if (delay) {
+        const rule = await createRule(app, {
+          name: "delay", matchPath: "/broken", action: "delay", delayMs: 1,
+        });
+        expect(rule.status).toBe(201);
+      }
+
+      const response = await app.request("/proxira/broken");
+      expect(response.status).toBe(502);
+      const { items } = await (await app.request("/_proxira/api/records")).json();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        error: "connection reset", responseStatus: null, responseBody: null,
+      });
+    });
+
+    it.each([false, true])("keeps partial SSE data and reports read errors (delay rule: %s)", async (delay) => {
+      let stream!: ReadableStreamDefaultController<Uint8Array>;
+      const { app } = await createTestApp({
+        fetchImpl: async () => new Response(new ReadableStream<Uint8Array>({
+          start(controller) { stream = controller; },
+        }), { headers: { "content-type": "text/event-stream" } }),
+      });
+      if (delay) {
+        await createRule(app, {
+          name: "delay", matchPath: "/events", action: "delay", delayMs: 1,
+        });
+      }
+
+      const response = await app.request("/proxira/events");
+      const reader = response.body!.getReader();
+      stream.enqueue(new TextEncoder().encode("data: partial"));
+      await reader.read();
+      stream.error(new Error("stream reset"));
+      await expect(reader.read()).rejects.toThrow("stream reset");
+      await vi.waitFor(async () => {
+        const { items } = await (await app.request("/_proxira/api/records")).json();
+        expect(items[0]).toMatchObject({
+          responseStatus: 200, error: expect.stringContaining("stream reset"),
+          responseBody: { truncated: true, text: "data: partial" },
+        });
+      });
+    });
+
     it("stubs a response with a mock rule without touching the upstream", async () => {
       const upstreamFetch = vi.fn(async () => new Response("real", { status: 200 }));
       const { app } = await createTestApp({ fetchImpl: upstreamFetch as typeof fetch });
@@ -712,6 +767,7 @@ const hangingUpstream = (): typeof fetch =>
 
       const records = await (await app.request("/_proxira/api/records?limit=1")).json();
       expect(records.items[0].appliedRuleId).toBe((await created.json()).rule.id);
+      expect(records.items[0].upstreamRequestHeaders).toBeUndefined();
     });
 
     it("streams a mock rule body as SSE", async () => {
@@ -831,6 +887,30 @@ const hangingUpstream = (): typeof fetch =>
   });
 
   describe("request replay", () => {
+    it("rejects replay when the saved request body was clipped on disk", async () => {
+      const { app, runtime, fs, config } = await createTestApp();
+      await app.request("/proxira/orders", { method: "POST", body: "a".repeat(80 * 1024) });
+      await runtime.flushPersist();
+      const upstream = vi.fn(async () => new Response("ok"));
+      const restored = await createTestApp({
+        fetchImpl: upstream,
+        files: {
+          [config.configFile]: await fs.readTextFile(config.configFile),
+          [config.historyFile]: await fs.readTextFile(config.historyFile),
+        },
+      });
+      const { items } = await (await restored.app.request("/_proxira/api/records")).json();
+      expect(items[0].requestBody.truncated).toBe(true);
+      const replay = await restored.app.request("/_proxira/api/replay", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ recordId: items[0].id }),
+      });
+      expect(replay.status).toBe(400);
+      expect(await replay.json()).toMatchObject({ message: expect.stringContaining("截断") });
+      expect(upstream).not.toHaveBeenCalled();
+    });
+
     it("re-issues a recorded request and records the new response", async () => {
       const upstreamFetch = vi.fn(async () => {
         return new Response(JSON.stringify({ ok: true, attempt: 2 }), {

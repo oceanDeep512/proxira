@@ -1,14 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Copy, Maximize2, Minimize2, MousePointerClick, Play } from "lucide-react";
 import type { ProxyTrafficRecord } from "@proxira/core";
 import { parseBody, redactBodyView, resolveContentType } from "../../lib/body";
 import { buildCurlCommand } from "../../lib/format";
-import { redactHeaders, redactText } from "../../lib/redact";
+import { redactHeaders, redactUrl } from "../../lib/redact";
 import { useCopy } from "../../hooks/useCopy";
 import { useUiStore, type DetailTab } from "../../store/ui";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Pill, methodTone } from "../ui/Pill";
+import { Segmented } from "../ui/Segmented";
 import { Tooltip } from "../ui/Tooltip";
 import { cn } from "../../lib/cn";
 import { BodyViewer } from "./BodyViewer";
@@ -48,6 +49,7 @@ export const DetailPanel = ({
   const { copy } = useCopy();
   const activeTab = useUiStore((state) => state.activeTab);
   const setActiveTab = useUiStore((state) => state.setActiveTab);
+  const [headerSource, setHeaderSource] = useState<"client" | "upstream">("client");
   const showSensitive = useUiStore((state) => state.showSensitive);
   const detailFocused = useUiStore((state) => state.detailFocused);
   const setDetailFocused = useUiStore((state) => state.setDetailFocused);
@@ -60,25 +62,16 @@ export const DetailPanel = ({
       requestBody: showSensitive ? rawRequest : redactBodyView(rawRequest),
       responseBody: showSensitive ? rawResponse : redactBodyView(rawResponse),
       requestHeaders: showSensitive ? record.requestHeaders : redactHeaders(record.requestHeaders),
+      upstreamRequestHeaders: showSensitive || !record.upstreamRequestHeaders
+        ? record.upstreamRequestHeaders
+        : redactHeaders(record.upstreamRequestHeaders),
       responseHeaders: showSensitive
         ? record.responseHeaders
         : redactHeaders(record.responseHeaders),
       requestContentType: resolveContentType(record.requestHeaders),
       responseContentType: resolveContentType(record.responseHeaders),
-      curl: buildCurlCommand({
-        ...record,
-        requestHeaders: showSensitive
-          ? record.requestHeaders
-          : redactHeaders(record.requestHeaders),
-        ...(record.requestBody.text
-          ? {
-              requestBody: {
-                ...record.requestBody,
-                text: showSensitive ? record.requestBody.text : redactText(record.requestBody.text),
-              },
-            }
-          : {}),
-      }),
+      query: showSensitive ? record.query : redactHeaders(record.query),
+      url: showSensitive ? record.upstreamUrl : redactUrl(record.upstreamUrl),
     };
   }, [record, showSensitive]);
 
@@ -112,9 +105,13 @@ export const DetailPanel = ({
     );
   }
 
+  const displayedHeaders = headerSource === "upstream"
+    ? views.upstreamRequestHeaders ?? views.requestHeaders
+    : views.requestHeaders;
+
   const countOf = (tab: DetailTab): number | null => {
     if (tab === "response-headers") return Object.keys(views.responseHeaders).length;
-    if (tab === "request-headers") return Object.keys(views.requestHeaders).length;
+    if (tab === "request-headers") return Object.keys(displayedHeaders).length;
     if (tab === "query") return Object.keys(record.query).length;
     return null;
   };
@@ -136,14 +133,20 @@ export const DetailPanel = ({
           </h2>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <Button size="sm" variant="secondary" onClick={onReplay} disabled={replaying}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={onReplay}
+              disabled={replaying || record.requestBody.truncated}
+            >
               <Play className="size-3.5" />
               {replaying ? "重放中" : "重放"}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void copy("cURL", views.curl)}
+              disabled={record.requestBody.truncated}
+              onClick={() => void copy("cURL", buildCurlCommand(record, showSensitive))}
             >
               <Copy className="size-3.5" />
               cURL
@@ -168,8 +171,11 @@ export const DetailPanel = ({
             </Tooltip>
           </div>
         </div>
-        {/* 状态 / 耗时 / 时间这组已移到「概览」里集中展示，
-            标题行只留请求类型 + 地址，切记录时这一行不再变高变矮。 */}
+        {record.requestBody.truncated ? (
+          <p className="m-0 text-[12px] text-warning">
+            请求正文已截断。请重新采集完整请求后再重放或复制 cURL。
+          </p>
+        ) : null}
       </header>
 
       <nav
@@ -209,7 +215,7 @@ export const DetailPanel = ({
           这层必须是 flex 列 + min-h-0，否则内层 flex-1 拿不到确定高度。 */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
         {activeTab === "overview" ? (
-          <OverviewTab record={record} maxDurationMs={maxDurationMs} />
+          <OverviewTab record={record} displayUrl={views.url} maxDurationMs={maxDurationMs} />
         ) : activeTab === "response-body" ? (
           <BodyViewer
             view={views.responseBody}
@@ -227,9 +233,25 @@ export const DetailPanel = ({
             copyLabel="请求 Body"
           />
         ) : activeTab === "request-headers" ? (
-          <HeadersView headers={views.requestHeaders} />
+          <>
+            {record.upstreamRequestHeaders ? (
+              <Segmented
+                ariaLabel="请求头来源"
+                className="mb-2 self-start"
+                value={headerSource}
+                onChange={setHeaderSource}
+                options={[
+                  { value: "client", label: "客户端请求头" },
+                  { value: "upstream", label: "转发请求头" },
+                ]}
+              />
+            ) : (
+              <p className="mb-2 text-[12px] text-fg-soft">仅有客户端请求头，未记录转发请求头。</p>
+            )}
+            <HeadersView headers={displayedHeaders} />
+          </>
         ) : (
-          <HeadersView headers={record.query} />
+          <HeadersView headers={views.query} />
         )}
       </div>
     </section>

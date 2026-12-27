@@ -11,7 +11,7 @@ import YAML from "js-yaml";
 import { XMLParser } from "fast-xml-parser";
 import xmlFormat from "xml-formatter";
 import { formatBytes, toPrettyJson } from "./format";
-import { redactJsonValue, redactText } from "./redact";
+import { redactJsonValue, redactParams, redactText } from "./redact";
 
 export type SseEventView = {
   event: string;
@@ -450,6 +450,10 @@ export const bodyCodeClass = (body: BodyView): string =>
 // masking, everything else falls back to a best-effort text pass. SSE events are
 // redacted per-event too, or the event stream would leak what the raw body hides.
 export const redactBodyView = (body: BodyView): BodyView => {
+  if (body.mode === "form-urlencoded") {
+    const text = redactParams(body.text);
+    return { ...body, text, jsonData: parseFormUrlEncoded(text) };
+  }
   const sseEvents =
     body.sseEvents === null
       ? null
