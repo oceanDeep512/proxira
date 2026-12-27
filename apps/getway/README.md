@@ -47,7 +47,7 @@ curl "http://localhost:3000/proxira/api/users"
 ## 其他安装方式
 
 ```bash
-npx proxira@0.4.1    # 临时使用指定版本
+npx proxira@0.4.2    # 临时使用指定版本
 npm install -g proxira
 proxira              # 全局安装后启动
 ```
