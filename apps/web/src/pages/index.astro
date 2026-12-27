@@ -1,45 +1,41 @@
 ---
 import Base from "../layouts/Base.astro";
-
-const banner = `╭───────────────────  Proxira  ───────────────────╮
-│ Proxy: http://localhost:3000/proxira            │
-│ Host: 127.0.0.1                                 │
-│ Dashboard: http://localhost:3000/_proxira/ui    │
-│ Target: http://localhost:8080                   │
-│ Data Dir: ~/Library/Application Support/Proxira │
-╰─────────────────────────────────────────────────╯`;
+import Logo from "../components/Logo.astro";
 
 const capabilities = [
   {
-    title: "透明转发",
-    desc: "Method / Path / Query / Headers / Body 原样送达上游。默认不改任何东西——观测是加分项，不是副作用。",
+    title: "转发与改写",
+    desc: "切换上游地址，按环境配置鉴权头。用请求头分组为多个服务复用改写规则。",
+    link: "/guide/#请求头分组",
   },
   {
     title: "实时观测",
-    desc: "SSE 推送，面板实时更新。时间精确到毫秒，支持状态、方法筛选与耗时排序，慢在哪一眼看到。",
+    desc: "按状态筛选失败请求，按耗时找出慢接口。逐帧查看 SSE 流式响应。",
+    link: "/guide/#面板导览",
   },
   {
-    title: "拦截与改写",
-    desc: "请求头分组、Mock 分组、故障注入都在面板里配。命中即生效，业务代码一行不用改。",
+    title: "模拟与重放",
+    desc: "用 Mock 返回测试数据，模拟延迟与断流。修改参数后重放请求，逐行比较响应。",
+    link: "/guide/#请求重放与差异对比",
   },
 ];
 
 const steps = [
   {
     n: "01",
-    title: "装",
+    title: "启动代理",
     desc: "不需要安装，也不需要配置文件。",
     code: "npx proxira",
   },
   {
     n: "02",
-    title: "指",
+    title: "修改请求地址",
     desc: "把联调的请求地址指到代理入口。",
     code: "http://localhost:3000/proxira",
   },
   {
     n: "03",
-    title: "看",
+    title: "查看请求",
     desc: "打开面板，请求会实时进来。",
     code: "http://localhost:3000/_proxira/ui",
   },
@@ -58,8 +54,8 @@ const notFor = [
   },
   {
     label: "不",
-    title: "不解密 HTTPS 上游",
-    desc: "--https 只作用于「客户端到代理」这一段，转发给上游的请求仍是你原来的请求。",
+    title: "不拦截其他 HTTPS 连接",
+    desc: "支持 HTTPS 上游。--https 用于加密客户端到本地代理的连接。",
   },
   {
     label: "不",
@@ -77,75 +73,82 @@ const advanced = [
   { title: "导出与复制", desc: "历史记录导出 JSON，详情一键复制 URL、Headers、Body、cURL。" },
 ];
 
-const facts = ["MIT 开源", "Node ≥ 20", "一条命令启动", "面板零配置"];
 ---
 
 <Base
-  title="Proxira · 轻量化实时请求代理工具"
-  description="Proxira 是一个面向本地开发联调的代理与观测工具：把请求统一指向本地代理，再用面板实时查看请求、响应、耗时与错误。请求原样转发，全程可见。"
+  title="Proxira · 本地 HTTP 调试代理"
+  description="转发 HTTP 请求，实时查看请求头、响应正文和耗时。支持逐帧查看 SSE、模拟接口和重放请求。"
 >
-  <!-- 01 Hero -->
-  <section class="wrap section-sm pt-16 sm:pt-24">
-    <div class="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+  <section class="wrap pt-10 pb-10 sm:pt-20 sm:pb-14">
+    <div class="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
       <div>
-        <p class="eyebrow">Transparent proxy, visible.</p>
-        <h1 class="mt-4 text-[38px] leading-[1.15] sm:text-[52px]">
-          把本地发出的请求<br />看得清清楚楚
+        <p class="eyebrow text-accent">本地 HTTP 调试代理</p>
+        <h1 class="mt-4 text-[clamp(34px,6vw,54px)] leading-[1.2]">
+          转发每一次请求<br /><span class="text-accent">实时查看响应</span>
         </h1>
-        <p class="mt-5 max-w-xl text-[17px] leading-relaxed text-fg-soft">
-          面向本地开发联调的代理与观测工具。把前端、SDK、脚本的请求统一指向它，
-          再用面板实时查看请求、响应、耗时与错误。
+        <p class="mt-5 max-w-[28em] text-balance text-[16px] leading-relaxed text-fg-soft sm:text-[17px]">
+          把前端或 SDK 的请求发到 Proxira，在浏览器里核对请求头、排查慢接口，逐帧查看 SSE 响应。
         </p>
-
-        <div class="mt-8 flex flex-wrap items-center gap-3">
-          <div class="cmd w-full max-w-[340px]">
-            <code>npx proxira</code>
-            <button type="button" class="copy-btn" data-copy="npx proxira">
-              复制
-            </button>
+        <div class="mt-7 flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="cmd hero-command min-w-[182px] max-w-[260px] flex-1">
+            <code><span aria-hidden="true" class="text-accent">$ </span>npx proxira</code>
+            <button type="button" class="copy-btn" data-copy="npx proxira" aria-label="复制启动命令">复制</button>
           </div>
-          <a
-            href="https://github.com/oceanDeep512/proxira"
-            target="_blank"
-            rel="noopener"
-            class="btn">GitHub</a
-          >
+          <a href="/guide" class="btn btn-primary max-sm:px-3 max-sm:text-sm">快速上手 <span aria-hidden="true">→</span></a>
         </div>
+        <p class="mt-4 text-[13px] text-fg-dim">
+          MIT 开源　·　Node.js ≥ 20　·　<a class="hover:underline" href="https://github.com/oceanDeep512/proxira" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </p>
       </div>
 
-      <div class="term px-animate-in">
-        <div class="term-bar">
-          <span class="term-dot"></span>
-          <span class="term-dot"></span>
-          <span class="term-dot"></span>
-          <span class="ml-2 font-mono text-[11px] text-fg-dim">terminal</span>
+      <figure class="request-demo px-animate-in">
+        <figcaption class="flex items-center justify-between border-b border-line px-5 py-3.5 text-[13px]">
+          <span class="flex items-center gap-2 font-medium">
+            <span class="size-2 rounded-full bg-packet ring-1 ring-fg/10"></span>请求示例
+          </span>
+          <span class="font-mono text-[12px] text-fg-dim">localhost:3000</span>
+        </figcaption>
+        <div class="route" aria-label="请求从客户端经 Proxira 转发到上游">
+          <div>
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="28" height="20" rx="3" />
+              <path d="M12 29h8m-4-5v5m-7-19 4 4-4 4m7 0h6" />
+            </svg>
+            客户端
+          </div>
+          <span class="route-line" aria-hidden="true"></span>
+          <div><Logo markOnly class="route-mark" />Proxira</div>
+          <span class="route-line" aria-hidden="true"></span>
+          <div>
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <rect x="3" y="4" width="26" height="10" rx="2.5" />
+              <rect x="3" y="18" width="26" height="10" rx="2.5" />
+              <path d="M8 9h.5M8 23h.5M18 9h6m-6 14h6" />
+            </svg>
+            上游服务
+          </div>
         </div>
-        <pre class="term-body">{banner}</pre>
-      </div>
+        <div class="space-y-3 border-t border-line px-5 py-5 font-mono text-[13px] sm:px-7">
+          <div class="flex gap-3"><span class="font-semibold text-accent">GET</span><code class="break-all"><span class="text-fg-dim">/proxira</span>/api/users</code></div>
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span class="font-semibold text-accent">200 OK</span>
+            <span class="text-fg-soft">application/json</span>
+            <span class="ml-auto">42 ms</span>
+          </div>
+        </div>
+      </figure>
     </div>
   </section>
 
-  <!-- 02 事实条 -->
-  <section class="wrap pb-8">
-    <div class="flex flex-wrap gap-2">
-      {facts.map((f) => <span class="chip">{f}</span>)}
-    </div>
-  </section>
-
-  <!-- 03 三大能力 -->
-  <section class="wrap section">
-    <p class="eyebrow">核心能力</p>
-    <h2 class="mt-3 max-w-2xl text-[30px] sm:text-[34px]">
-      它只做三件事，做完就退到一边
-    </h2>
-
-    <div class="mt-10 grid gap-5 md:grid-cols-3">
+  <section class="wrap py-10">
+    <h2 class="text-[26px] sm:text-[30px]">核心能力</h2>
+    <div class="mt-6 grid gap-5 md:grid-cols-3">
       {
         capabilities.map((c) => (
-          <div class="card card-hover">
-            <h3 class="text-[19px]">{c.title}</h3>
+          <a href={c.link} class="card card-hover">
+            <h3 class="flex items-center justify-between text-[19px]">{c.title}<span class="text-accent" aria-hidden="true">→</span></h3>
             <p class="mt-3 text-[15px] leading-relaxed text-fg-soft">{c.desc}</p>
-          </div>
+          </a>
         ))
       }
     </div>
@@ -174,7 +177,7 @@ const facts = ["MIT 开源", "Node ≥ 20", "一条命令启动", "面板零配�
       <div>
         <p class="eyebrow">右栏</p>
         <p class="mt-2 text-[15px] leading-relaxed text-fg-soft">
-          详情按「时间 → 请求 → 响应 → 来源」的阅读顺序铺开，时间给到毫秒。
+          展开 JSON 树查看嵌套字段，或切换到原始文本核对响应内容。
         </p>
       </div>
       <div>

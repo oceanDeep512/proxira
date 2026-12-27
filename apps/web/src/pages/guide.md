@@ -1,26 +1,25 @@
 ---
 layout: ../layouts/Docs.astro
 title: 用法
-description: 从装到用：把请求指到 Proxira、看面板、配请求头与 Mock 分组，以及 HTTPS、局域网、令牌这些进阶用法。
+description: 从第一条请求开始，学习如何查看响应、改写请求头、模拟接口和重放请求。
 eyebrow: 文档
 ---
 
 ## 安装与启动
 
-推荐直接用 `npx`，不需要安装，也不需要配置文件：
+假设你的后端运行在 `http://localhost:8080`。首次使用时，用 `--target` 指定上游服务。
 
 ```bash
-npx proxira
+npx proxira --target http://localhost:8080
 ```
 
-想固定版本（便于团队复现）或全局安装：
+直接运行 `npx proxira` 也会使用这个默认上游。如果有已保存的配置，启动时会恢复上次选中的转发地址，可在面板中切换或编辑。
 
-```bash
-npx proxira@0.4.1
-npm i -g proxira
-```
+需要固定版本时可运行 `npx proxira@0.4.1`。也可以用 `npm install -g proxira` 全局安装，之后执行 `proxira`。
 
-启动后默认给出三个地址：
+> **版本提示**　npm 版 0.4.1 尚未包含下文标为「开发版」的功能。要体验这些功能，可按 [仓库开发说明](https://github.com/oceanDeep512/proxira#开发命令monorepo) 从源码启动。
+
+默认端口为 `3000`，实际地址以终端输出为准。
 
 | 地址 | 用途 |
 | --- | --- |
@@ -30,8 +29,17 @@ npm i -g proxira
 
 ## 把请求接进来
 
-Proxira 默认只走**前缀模式**：请求打到 `/proxira/*` 才会被接管，其余路径不受影响。
-所以接入方式就是把你要联调的 `baseURL` 换成代理入口。
+打开[本地面板](http://localhost:3000/_proxira/ui)，另开终端，向代理发一条请求。把 `/api/users` 换成你的实际接口路径。
+
+```bash
+curl "http://localhost:3000/proxira/api/users"
+```
+
+面板里应出现 `GET /api/users`。Proxira 会移除 `/proxira` 前缀，向 `http://localhost:8080/api/users` 转发请求。
+
+接入前端或 SDK 时，将 `baseURL` 改为 `http://localhost:3000/proxira`。如果原地址带有 `/v1` 等路径，保留在客户端或上游地址中的一处即可，避免重复拼接。
+
+以下是几种独立的启动方式。
 
 ```bash
 # 指定端口和上游
@@ -48,12 +56,10 @@ npx proxira --no-prefix --target http://localhost:8080
 
 ## 面板导览
 
-- **左栏**：请求列表，按时间倒序，支持状态筛选、方法筛选、耗时排序、时间排序。
-- **右栏**：请求详情，默认落在「概览」。概览不做卡片分块，而是按人类读一条请求的顺序从上到下铺开。
-- **正文**：JSON / XML / YAML / HTML / CSV / Markdown / Text 都能看；JSON 树带行号、可逐层折叠，SSE 响应按帧折叠。
-- **新请求提示**：来了新请求时底部浮出一条「N 条新请求」，点它才跳到最新，不会抢走你正在看的那条。
-
-正文里查找用浏览器自带的 `⌘F` / `Ctrl+F`，不额外做一套搜索框。
+- **找请求**　按路径搜索，按方法和状态筛选，或按时间和耗时排序。窄屏下点击「历史请求」打开列表。
+- **看详情**　「概览」显示请求地址、状态码、耗时和来源。切换请求时，面板会保留当前标签页。
+- **读正文**　在「请求 Body」或「响应 Body」中展开 JSON 树、切换原始文本或查看 SSE 事件。用 `⌘F` 或 `Ctrl+F` 查找已显示的内容。
+- **跟进新请求**　查看旧记录时，新请求不会改变当前选中项。点击底部提示即可跳到最新记录。
 
 ## 请求头分组
 
@@ -63,6 +69,8 @@ npx proxira --no-prefix --target http://localhost:8080
 - **匹配规则**：按请求头**名称前缀**匹配（大小写不敏感），命中后 `set` 改写、`ignore` 直接不转发。
 
 勾选多个分组时按**分组列表顺序**依次叠加，**后面的覆盖前面的**（列表里的上移/下移就是调整这个顺序）。
+
+**开发版**　在详情的「请求 Headers」里切换「客户端请求头」和「转发请求头」，可以核对分组是否生效。转发请求头记录的是 Proxira 交给 `fetch` 的值，不含运行时自动补充的字段。旧记录和本地直接返回的 Mock 只有客户端请求头。
 
 被代理接管的头不可配置：`host`、`content-length`、`transfer-encoding`、`connection`、`accept-encoding` 等既不能设为固定头，也不会被规则复活——配置里写了会在保存时返回 `400`。
 
@@ -77,7 +85,7 @@ Mock 同样是**全局分组**模型：一个分组装多条接口规则，转�
 
 ## 故障注入
 
-和 Mock 的分界线是：Mock **替上游回答**，故障注入**让上游出错**（请求仍会打到上游，只是在回程上做手脚）。
+用故障注入验证客户端如何处理失败、慢请求和不完整的响应。`error` 会在本地返回错误，其余三种动作会访问上游。
 
 | 动作 | 作用 | 典型场景 |
 | --- | --- | --- |
@@ -90,7 +98,9 @@ Mock 同样是**全局分组**模型：一个分组装多条接口规则，转�
 
 ## 请求重放与差异对比
 
-选中任意记录后点「重放请求」：
+**开发版**　请求正文在采集或落盘时被截断后，面板会禁用重放和复制 cURL，按 `recordId` 重放也会返回 `400`。仅响应正文被截断时仍可重放。
+
+选中请求正文完整的记录后点「重放」。
 
 1. 表单已按原请求预填 METHOD / URL / HEADERS / BODY，可以直接改（比如换个 model、改个 temperature）。
 2. 发送后展示新响应的状态码、耗时，以及与**原响应**的逐行差异。
@@ -101,7 +111,11 @@ Mock 同样是**全局分组**模型：一个分组装多条接口规则，转�
 
 默认对展示层做打码，不改落盘数据：`authorization`、`cookie`、`set-cookie`、`x-api-key`、`token`、`secret`、`password` 等键的值，JSON 正文会递归匹配。
 
-点工具栏的眼睛图标可在「脱敏 / 原文」之间切换，「复制 cURL」同样遵循当前脱敏状态。
+点工具栏的眼睛图标可在「脱敏 / 原文」之间切换。
+
+**开发版**　概览中的 URL、Query、复制 URL 和复制 cURL 都会按当前设置处理敏感查询参数。使用 0.4.1 时，分享 URL 或 cURL 前请手动检查并移除敏感参数。
+
+重放编辑框、历史文件和 JSON 导出保留原文，可能包含鉴权信息。分享前请检查内容。
 
 ## HTTPS 调试
 
@@ -159,7 +173,7 @@ proxira migrate-data                   # 把旧版 ./.proxira 迁到统一目录
 | --- | --- | --- |
 | `-p, --port <port>` | 服务端口 | `3000` |
 | `-t, --target <url>` | 上游服务地址 | `http://localhost:8080` |
-| `-d, --data-dir <path>` | 数据目录 | `./.proxira` |
+| `-d, --data-dir <path>` | 数据目录 | [用户级目录](#数据目录) |
 | `--host [address]` | 监听地址，不带值即局域网 | `127.0.0.1` |
 | `-x, --prefix <path>` | 自定义代理前缀 | `/proxira` |
 | `-nx, --no-prefix` | 关闭代理前缀 | — |
@@ -174,10 +188,10 @@ proxira migrate-data                   # 把旧版 ./.proxira 迁到统一目录
 | --- | --- | --- |
 | `PORT` | 服务端口 | `3000` |
 | `PROXY_TARGET_URL` | 默认上游地址 | `http://localhost:8080` |
-| `PROXY_DATA_DIR` | 数据目录 | `./.proxira` |
+| `PROXY_DATA_DIR` | 数据目录 | [用户级目录](#数据目录) |
 | `PROXY_PREFIX` | 代理前缀 | `/proxira` |
 | `PROXY_HOST` | 监听地址 | `127.0.0.1` |
-| `PROXY_UPSTREAM_TIMEOUT_MS` | 上游超时（毫秒），只约束「等响应头」，超时返回 504 | `30000` |
+| `PROXY_UPSTREAM_TIMEOUT_MS` | 上游超时（毫秒），普通响应包含正文读取，流式响应收到响应头后解除超时 | `30000` |
 | `PROXY_MAX_BODY_CAPTURE_BYTES` | 单条非流式正文的**采集**上限，`0` = 不限制 | `2097152` |
 | `PROXY_HISTORY_PERSIST_BODY_LIMIT` | 单条正文写入 `history.json` 时的**落盘**上限，`0` = 不裁剪 | `65536` |
 | `PROXY_REQUEST_CONTENT_LENGTH_LIMIT` | 单个请求体硬上限，超出直接返回 `413`（不转发） | `10485760` |
@@ -234,19 +248,22 @@ proxira migrate-data                   # 把旧版 ./.proxira 迁到统一目录
 
 ## 常见问题
 
-**终端里的 curl / git / npm 抓不到？**
-它们不读系统代理，只认 `http_proxy` / `https_proxy` 环境变量。这不是 Proxira 的问题，给当前 shell 设一下即可：
+**为什么其他应用的请求没有出现在面板里？**
 
-```bash
-export http_proxy=http://127.0.0.1:3000
-export https_proxy=http://127.0.0.1:3000
-```
+Proxira 只处理发到本地入口的请求。请修改调用方的请求地址或 `baseURL`，例如 `curl http://localhost:3000/proxira/api/users`。不要把这个入口设为系统的 `HTTP_PROXY` 或 `HTTPS_PROXY`。
 
-**面板打开是空的？**
-先确认请求真的打到了代理入口（默认带 `/proxira` 前缀），再看左上角选中的转发地址是不是你要的那个——历史记录按转发地址分开存。
+**面板能打开，但请求返回 502，怎么排查？**
 
-**HTTPS 站点看不到明文？**
-Proxira 不解密 HTTPS 上游：`--https` 只作用于客户端到代理这一段。要看上游返回内容，请让客户端用 `http://` 打到本地代理，或在业务侧临时改用 HTTP 联调。
+先在面板确认当前转发地址，再直接请求上游的同一路径。如果直连正常，检查「概览」中的完整 URL 和错误信息，确认端口、路径前缀和协议是否正确。
 
-**面板能改上游地址，安全吗？**
-所以不要把它暴露到公网。默认只监听 `127.0.0.1`；要开放局域网时请只在可信网络里用，并配合 `--token`。
+**上游使用 HTTPS 时能查看响应吗？**
+
+可以。把转发地址设为 `https://` 开头的上游，客户端仍然访问 Proxira。`--https` 控制客户端到 Proxira 这一段的协议。应用直接访问第三方网站的流量不会经过 Proxira。
+
+**如何让同事访问面板？**
+
+仅在可信网络中使用[局域网共享](#局域网共享)，并配置[访问令牌](#访问令牌)。面板可以查看请求原文、修改转发地址，请勿直接暴露到公网。
+
+---
+
+如果 Proxira 帮你定位了问题，欢迎[在 GitHub 上点个 Star](https://github.com/oceanDeep512/proxira)。遇到问题可以[提交 Issue](https://github.com/oceanDeep512/proxira/issues)，请先移除令牌、Cookie 和其他敏感数据。

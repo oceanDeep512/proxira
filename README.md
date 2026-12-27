@@ -1,11 +1,14 @@
-<p align="center">
-  <img src="apps/dashboard/public/favicon.svg" width="64" alt="Proxira logo" />
-</p>
+<h1 align="center">
+  <a href="https://proxira.oceandeep.top/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/proxira-wordmark-dark.png">
+      <img src="docs/images/proxira-wordmark.png" width="240" alt="Proxira">
+    </picture>
+  </a>
+</h1>
 
-<h1 align="center">Proxira</h1>
-
 <p align="center">
-  轻量化实时请求代理工具：本地转发 + 可视化实时观测面板
+  本地 HTTP 调试代理，实时查看请求、响应和流式输出
 </p>
 
 <p align="center">
@@ -15,56 +18,57 @@
   <img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
-<h3 align="center">
-  <a href="https://proxira.oceandeep.top/">→ 打开官网 · 完整用法文档</a>
-</h3>
-
 <p align="center">
-  <a href="https://proxira.oceandeep.top/guide/">用法</a> ·
+  <a href="https://proxira.oceandeep.top/">官网</a> ·
+  <a href="https://proxira.oceandeep.top/guide/">使用指南</a> ·
   <a href="https://proxira.oceandeep.top/changelog/">更新日志</a> ·
   <a href="https://www.npmjs.com/package/proxira">npm</a> ·
   <a href="https://github.com/oceanDeep512/proxira/issues">问题反馈</a>
 </p>
 
-![Proxira 面板](apps/web/public/dashboard-overview.webp)
+把前端、SDK 或脚本的请求发到 Proxira，就能在浏览器里检查请求头、正文、状态码和耗时。调试流式接口时，可以边接收边查看 SSE 事件。
 
-把前端 / SDK / 脚本的请求统一指向本地代理入口，Proxira 原样转发到真实上游，
-并在 Web 面板里实时展示每一条请求与响应。
+![Proxira 请求列表和响应详情](apps/web/public/dashboard-overview.webp)
 
-**产品文档全部在官网**（参数表、环境变量、面板用法、Mock 拦截、故障注入、请求头分组、
-请求重放、HTTPS 调试、局域网共享、内部管理接口……）。本文件只保留「怎么跑起来」和「怎么改这个仓库」。
-
-> [!IMPORTANT]
-> 定位是本地开发调试工具：面板能看完整正文、也能改上游地址，请勿直接暴露公网。
-
-## 核心能力
-
-- **透明转发**：Method / Path / Query / Headers / Body 原样送达，默认不改任何东西。
-- **实时观测**：SSE 推送，面板实时更新；支持状态 / 方法筛选与耗时、时间排序。
-- **请求详情**：按「时间 → 请求 → 响应 → 来源」铺开，JSON 树带行号、可折叠，SSE 按帧展示。
-- **多转发地址**：每个地址独立的上游与历史记录，随时切换激活地址。
-- **Mock 拦截 / 故障注入**：命中即返回不打上游；或模拟错误、延迟、流式中断、响应截断。
-- **请求头分组**：固定头 + 前缀改写规则打包复用，按分组顺序叠加、后者覆盖前者。
-- **请求重放与差异对比**：改完参数直接重发上游，并与原响应逐行对比。
-- **脱敏与导出**：`authorization` / `cookie` / `api_key` 默认打码；历史可导出 JSON。
+如果 Proxira 帮你定位了问题，欢迎[在 GitHub 上点个 Star](https://github.com/oceanDeep512/proxira)。
 
 ## 快速开始
 
+假设你的接口是 `http://localhost:8080/api/users`。先启动自己的后端，再运行 Proxira。
+
 ```bash
-npx proxira            # 直接跑，不安装（推荐）
-npx proxira@0.4.1      # 固定版本
-npm i -g proxira       # 全局安装
+npx proxira --target http://localhost:8080
 ```
 
-启动后代理入口是 `http://localhost:3000/proxira`，面板在 `http://localhost:3000/_proxira/ui`。
+打开 [请求观测面板](http://localhost:3000/_proxira/ui)，在另一个终端发一条请求。
 
-接入通常只改 baseURL：把 `https://api.example.com/v1/users` 换成
-`http://localhost:3000/proxira/v1/users` 即可。
+```bash
+curl "http://localhost:3000/proxira/api/users"
+```
 
-> [!NOTE]
-> 默认只监听 `127.0.0.1`，其他电脑连不上；需要局域网访问用 `proxira --host`（不带值即可）。
-> 全部参数见官网的 [CLI 参数](https://proxira.oceandeep.top/guide/#cli-参数) 与
-> [环境变量](https://proxira.oceandeep.top/guide/#环境变量)。
+面板里会出现 `GET /api/users`。点开「响应 Body」查看返回内容，或在「请求 Headers」核对请求头。
+
+| 接入位置 | 填写的地址 |
+| --- | --- |
+| Proxira 的转发地址 | `http://localhost:8080`，替换为你的上游服务 |
+| 前端或 SDK 的 `baseURL` | `http://localhost:3000/proxira`，保留原来的接口路径 |
+
+首次启动时，`--target` 设置默认上游。已有配置时会恢复上次选中的地址，可在面板的「转发地址」里切换或编辑。若端口有变化，以终端输出为准。
+
+> [!IMPORTANT]
+> 默认仅监听 `127.0.0.1`。面板可以查看请求原文、修改上游地址，请勿直接暴露到公网。历史文件和 JSON 导出可能包含令牌及 Cookie。
+
+## 常用调试场景
+
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 定位失败或耗时长的请求 | [筛选请求、查看详情](https://proxira.oceandeep.top/guide/#面板导览) |
+| 给多个环境复用鉴权头 | [请求头分组](https://proxira.oceandeep.top/guide/#请求头分组) |
+| 后端未就绪，先调试前端 | [Mock 拦截](https://proxira.oceandeep.top/guide/#mock-拦截) |
+| 验证超时、报错和断流处理 | [故障注入](https://proxira.oceandeep.top/guide/#故障注入) |
+| 修改参数并比较两次响应 | [请求重放与差异对比](https://proxira.oceandeep.top/guide/#请求重放与差异对比) |
+
+更多选项见 [CLI 参数](https://proxira.oceandeep.top/guide/#cli-参数)、[环境变量](https://proxira.oceandeep.top/guide/#环境变量) 和 [内部管理接口](https://proxira.oceandeep.top/guide/#内部管理接口)。
 
 ## 仓库结构
 
@@ -89,12 +93,17 @@ flowchart LR
   Runtime --> SSE[SSE /_proxira/api/events]
   Runtime --> API[Internal API /_proxira/api/*]
   API --> Dashboard[Dashboard UI /_proxira/ui]
-  Dashboard --> SSE
+  SSE --> Dashboard
 ```
 
 ## 开发命令（Monorepo）
 
-所有命令都在**仓库根目录**执行。
+在仓库根目录运行以下命令，启动代理服务和面板开发服务器。
+
+```bash
+pnpm install
+pnpm dev
+```
 
 | 命令 | 作用 |
 | --- | --- |
@@ -110,7 +119,7 @@ flowchart LR
 > 而 `-p` / `-t` / `--host` 只在 `cli.ts` 里解析（它的工作就是转成环境变量再启动服务）。
 >
 > ```bash
-> PORT=4000 pnpm dev
+> PORT=4000 VITE_PROXY_DEV_TARGET=http://127.0.0.1:4000 pnpm dev
 > ```
 
 > [!WARNING]
@@ -162,7 +171,7 @@ pnpm run publish:npm
 
 - **不支持 WebSocket 及其他 HTTP Upgrade 协议**：握手请求返回 `501`，不静默降级。调试 WebSocket 请直连上游。
 - **不做系统代理接管**：只监听自己的端口，需要你手动把请求地址指过去。
-- **不解密 HTTPS 上游**：`--https` 只让「客户端 → 代理」这一段走 HTTPS（自签名证书）。
+- 支持将请求转发到 HTTPS 上游。`--https` 控制客户端到本地代理的连接，Proxira 不会拦截其他应用直连的 HTTPS 流量。
 - 其余细节（正文截断阈值、流式捕获、超时语义等）见官网的
   [能力边界](https://proxira.oceandeep.top/guide/#能力边界)。
 

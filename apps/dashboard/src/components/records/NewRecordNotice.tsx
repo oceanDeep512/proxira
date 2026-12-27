@@ -94,8 +94,8 @@ export const NewRecordNotice = () => {
             )}
           >
             <span className="relative flex size-2 shrink-0" aria-hidden>
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-accent" />
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-packet opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-packet ring-1 ring-fg/15" />
             </span>
 
             <span className="shrink-0 text-[13px] font-medium whitespace-nowrap text-fg">

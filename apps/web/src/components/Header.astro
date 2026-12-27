@@ -15,20 +15,20 @@ const isActive = (href: string) =>
 <header
   class="sticky top-0 z-50 border-b border-line bg-surface/85 backdrop-blur-md"
 >
-  <div class="wrap flex items-center justify-between gap-4 py-3.5">
+  <div class="wrap flex items-center justify-between gap-2 py-3.5">
     <a href="/" class="flex items-center" aria-label="Proxira 首页">
-      <Logo />
+      <Logo class="h-7 w-auto sm:h-8 max-[360px]:h-6" />
     </a>
 
-    <nav class="flex items-center gap-1 text-[14px]">
+    <nav class="flex shrink-0 items-center sm:gap-1 text-[13px] sm:text-[14px]">
       {
         navItems.map((item) => (
           <a
             href={item.href}
             class:list={[
-              "rounded-sm px-3 py-1.5 transition-colors duration-150",
+              "rounded-sm px-1.5 sm:px-3 py-1.5 transition-colors duration-150",
               isActive(item.href)
-                ? "text-fg"
+                ? "text-accent-strong bg-accent-soft"
                 : "text-fg-soft hover:text-fg",
             ]}
             aria-current={isActive(item.href) ? "page" : undefined}

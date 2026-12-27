@@ -1,7 +1,7 @@
 /* ==========================================================================
    Proxira 官网设计系统
    - 与面板同一套 `--px-*`：同一品牌、同一批色值，官网只是把留白放大
-   - 品牌规范：紫＝观察窗、蓝＝请求光束；中性底约 80%，紫多于蓝
+   - 浅蓝用于转发路径，黄色标记观测点，文字和按钮用对比度更高的蓝色
    - 标志与图形一律纯色平涂，不加投影 / 描边 / 渐变
    ========================================================================== */
 
@@ -28,6 +28,7 @@
   --color-fg-soft: var(--px-text-soft);
   --color-fg-dim: var(--px-text-dim);
 
+  --color-packet: var(--px-packet);
   --color-accent: var(--px-accent);
   --color-accent-strong: var(--px-accent-strong);
   --color-accent-soft: var(--px-accent-soft);
@@ -56,53 +57,58 @@
     "JetBrains Mono Variable", "JetBrains Mono", "Iosevka", "SFMono-Regular",
     "Menlo", monospace;
 
-  --px-bg: #eef2f8;
-  --px-bg-soft: #e2e9f3;
+  --px-bg: #f7fbff;
+  --px-bg-soft: #edf6fd;
   --px-surface: #ffffff;
-  --px-surface-2: #f4f7fc;
-  --px-surface-3: #eaf0f8;
-  --px-line: #dbe3ef;
-  --px-line-strong: #b6c4d8;
-  --px-text: #101a2b;
-  --px-text-soft: #566b87;
-  --px-text-dim: #5d7189;
+  --px-surface-2: #f2f8fd;
+  --px-surface-3: #e6f2fb;
+  --px-line: #d8e6f0;
+  --px-line-strong: #aec7dc;
+  --px-text: #10253b;
+  --px-text-soft: #415d75;
+  --px-text-dim: #506982;
 
-  --px-accent: #6d28d9;
-  --px-accent-strong: #5b21b6;
-  --px-accent-soft: rgba(109, 40, 217, 0.1);
+  --px-route: #1c8cf3;
+  --px-sky: #50beff;
+  --px-packet: #ffce14;
+  --px-accent: #086ab1;
+  --px-accent-strong: #045993;
+  --px-accent-soft: #e0f2ff;
   --px-accent-fg: #ffffff;
 
-  /* 光束蓝：只做点缀（≈8% 面积），永远少于紫 */
-  --px-beam: #0284c7;
+  --px-beam: #056d8b;
 
-  --px-glow-a: rgba(109, 40, 217, 0.16);
-  --px-glow-b: rgba(2, 132, 199, 0.12);
-  --px-grid: rgba(16, 32, 56, 0.07);
+  --px-glow-a: rgba(80, 190, 255, 0.13);
+  --px-glow-b: rgba(80, 190, 255, 0.12);
+  --px-grid: rgba(35, 121, 183, 0.055);
 
   color-scheme: light;
 }
 
 /* ---- 深色 --------------------------------------------------------------- */
 [data-theme="dark"] {
-  --px-bg: #090c12;
-  --px-bg-soft: #0d121b;
-  --px-surface: #111823;
-  --px-surface-2: #161f2c;
-  --px-surface-3: #1d2736;
-  --px-line: #232f41;
-  --px-line-strong: #37475e;
-  --px-text: #e8eef7;
-  --px-text-soft: #94a5bc;
-  --px-text-dim: #7a8ca3;
+  --px-bg: #081420;
+  --px-bg-soft: #0b1a29;
+  --px-surface: #0c1b2a;
+  --px-surface-2: #122538;
+  --px-surface-3: #193147;
+  --px-line: #243c51;
+  --px-line-strong: #385872;
+  --px-text: #f1f9ff;
+  --px-text-soft: #acc2d6;
+  --px-text-dim: #94afc6;
 
-  --px-accent: #8b5cf6;
-  --px-accent-strong: #a78bfa;
-  --px-accent-soft: rgba(139, 92, 246, 0.18);
-  --px-accent-fg: #120c22;
+  --px-route: #319aff;
+  --px-sky: #65c9ff;
+  --px-packet: #ffda27;
+  --px-accent: #65c9ff;
+  --px-accent-strong: #95dcff;
+  --px-accent-soft: rgba(80, 190, 255, 0.14);
+  --px-accent-fg: #082038;
 
   --px-beam: #38bdf8;
 
-  --px-glow-a: rgba(139, 92, 246, 0.18);
+  --px-glow-a: rgba(80, 190, 255, 0.14);
   --px-glow-b: rgba(56, 189, 248, 0.1);
   --px-grid: rgba(148, 165, 188, 0.08);
 
@@ -204,7 +210,7 @@
     width: 100%;
     max-width: 1120px;
     margin-inline: auto;
-    padding-inline: 24px;
+    padding-inline: clamp(14px, 5vw, 24px);
   }
 
   /* 大量留白是刻意的：区块之间 96–128px */
@@ -270,53 +276,56 @@
     border-color: var(--px-accent-strong);
   }
 
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
+  .request-demo {
     border: 1px solid var(--px-line);
-    background: var(--px-surface-2);
-    font-family: var(--px-font-mono);
-    font-size: 11px;
-    color: var(--px-text-soft);
-  }
-
-  /* 终端卡：Hero 主视觉放真实启动横幅 */
-  .term {
-    position: relative;
-    border: 1px solid var(--px-line);
-    border-radius: var(--radius-md);
-    background: var(--px-surface-2);
+    border-radius: var(--radius-lg);
+    background: var(--px-surface);
+    box-shadow: 0 16px 42px -24px rgb(8 85 151 / 32%);
     overflow: hidden;
   }
 
-  .term-bar {
+  .route {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--px-line);
-    background: var(--px-surface-3);
-  }
-
-  .term-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
-    background: var(--px-line-strong);
-  }
-
-  .term-body {
-    margin: 0;
-    padding: 16px 18px;
-    overflow-x: auto;
-    font-family: var(--px-font-mono);
-    font-size: 12px;
-    line-height: 1.7;
+    padding: 38px 6%;
+    background-color: var(--px-surface-2);
+    background-image: radial-gradient(var(--px-line) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: center;
     color: var(--px-text-soft);
-    white-space: pre;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .route > div {
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    grid-template-rows: 64px auto;
+    min-width: 56px;
+    gap: 6px;
+  }
+
+  .route svg { width: 32px; }
+  .route .route-mark { width: 64px; }
+  .route-line {
+    position: relative;
+    flex: 1;
+    height: 2px;
+    margin: 0 8px 26px;
+    background: var(--px-sky);
+  }
+
+  .route-line::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid var(--px-sky);
+    border-right: 2px solid var(--px-sky);
+    transform: rotate(45deg);
   }
 
   /* 命令行：命令 + 复制按钮 */
@@ -352,6 +361,27 @@
   .copy-btn:hover {
     color: var(--px-accent);
     border-color: var(--px-accent);
+  }
+
+  .hero-command {
+    padding: 7px 8px 7px 15px;
+    font-size: 14px;
+  }
+
+  .hero-command .copy-btn {
+    padding: 6px 12px;
+    background: var(--px-packet);
+    color: #10253b;
+    border-color: transparent;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .hero-command .copy-btn:hover { border-color: #ab8100; }
+
+  @media (max-width: 380px) {
+    .hero-command { gap: 6px; padding-inline: 10px 6px; font-size: 13px; }
+    .hero-command .copy-btn { padding-inline: 8px; }
   }
 
   /* 主题切换图标：由 data-theme 决定显示哪一个，不用 JS 参与 */
@@ -510,18 +540,6 @@
 /* 目录高亮：写在层外，否则会被 Tailwind 的 text-fg-soft 工具类压过 */
 [data-toc-link].is-active {
   color: var(--px-accent);
-}
-
-/* logo 字标配色：图形部分（深底方块 + 光束箭头 + 绿点）两套主题通用，不需要换；
-   只有字标要换色 —— 原来在 SVG 里写死 #0F172A，暗色下直接和背景糊在一起。
-   做法是内联 SVG + fill="currentColor"，外层定色：<img> 引的 SVG 是独立文档，
-   页面 CSS 进不去，改不了里面的颜色（这也是不能继续用 <img> 的原因）。 */
-.logo-ink {
-  color: #0f172a;
-}
-
-html[data-theme="dark"] .logo-ink {
-  color: #ffffff;
 }
 
 /* ---- Shiki 双主题：跟随手动切换的 data-theme，而不是系统偏好 ----------
